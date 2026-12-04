@@ -41,6 +41,13 @@ npm run release
 2. `npx wrangler r2 bucket create zajel-files`
 3. `npm run release` — لازم يظهر في آخر الأسطر `env.FILES (zajel-files)  R2 Bucket`.
 
+## الشكل (ثيم Serenity)
+- `src/theme/serenity.css`: الثيم الزجاجي الرمادي واللون المرجاني والخط (Readex Pro)، ويُحقن آخر الصفحة فوق كل تنسيقات الأصل.
+- `src/theme/dashboard.js`: الصفحة الرئيسية الجديدة (كل أرقامها من بيانات النظام).
+- `src/theme/hero.svg`: الرسمة الأيزومترية، تولَّد بـ `python3 scripts/gen-hero.py`.
+- البناء يحوّل ألوان الثيمات القديمة (القرمزي/الوردي/الأزرق) إلى ألوان الثيم تلقائياً.
+- للرجوع للشكل القديم: احذف قسم «10. Serenity theme» وخطوة «Serenity recolour» من `scripts/build.mjs`.
+
 ## الأمان
 - كلمات المرور: PBKDF2 على السيرفر، جلسات HttpOnly، ترويسات أمان (منع التضمين، HSTS…).
 - **حماية من التخمين:** بعد 8 محاولات خاطئة لنفس المستخدم من نفس الجهاز يُمنع الدخول 15 دقيقة.

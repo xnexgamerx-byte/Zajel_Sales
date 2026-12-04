@@ -9,8 +9,40 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Windows checkouts may convert line endings (CRLF); patches are written for LF, so normalise on read.
 const lf = (t) => t.replace(/\r\n?/g, '\n');
 let html = lf(readFileSync(resolve(root, 'original/zajel-original.html'), 'utf8'));
+
+// Serenity recolour: the original's crimson/brick accents and pale-pink tints are mapped to the coral +
+// neutral palette. Applied to the original text before any patch (so the new theme and the hero art
+// are never touched). Mid-tone colours are left alone.
+function hsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+let recoloured = 0;
+html = html.replace(/#[0-9a-fA-F]{6}\b/g, (hex) => {
+  const [h, s, l] = hsl(hex);
+  if (s >= 0.45 && h >= 205 && h <= 235) {                     // leftover blue theme -> ink grey / neutral tint
+    recoloured++;
+    if (l >= 0.9) return '#f4f2f2';
+    if (l >= 0.3 && l <= 0.62) return '#4a4a4d';
+    return hex;
+  }
+  if (s < 0.25 || !(h > 300 || h < 12)) return hex;           // only reds / crimsons / pinks
+  recoloured++;
+  if (l >= 0.9) return '#f4f2f2';                              // pale pink tint -> neutral
+  if (l <= 0.5) return h > 300 || h < 2 ? '#d63c31' : '#d94a3f'; // crimson / brick -> deep coral
+  if (l < 0.62) return '#ef4b3f';                              // accent -> coral
+  return hex;                                                  // mid tones stay
+}).replace(/(rgba?\(\s*)194\s*,\s*24\s*,\s*75/g, (m, a) => { recoloured++; return a + '239,75,63'; });
+
 const syncJs = lf(readFileSync(resolve(root, 'src/client/zajel-sync.js'), 'utf8'));
 const knStoreJs = lf(readFileSync(resolve(root, 'src/client/kn-store.js'), 'utf8'));
+const themeCss = lf(readFileSync(resolve(root, 'src/theme/serenity.css'), 'utf8'));
+const heroSvg = lf(readFileSync(resolve(root, 'src/theme/hero.svg'), 'utf8')).trim();
+const dashboardJs = lf(readFileSync(resolve(root, 'src/theme/dashboard.js'), 'utf8')).replace('__HERO_SVG__', () => JSON.stringify(heroSvg));
 
 const count = (s, sub) => s.split(sub).length - 1;
 function patch(name, from, to) {
@@ -190,7 +222,26 @@ patch('txt-quote-warning', 'السعر هنا إدخال تجريبي وليس �
   'السعر هنا إدخال من المندوب وليس تسعيرة زاجل الرسمية حتى يعتمده المدير. يجب مراجعة العقود والرسوم والضرائب والتغطية والتعويضات مع الإدارة قبل إرسال عرض نهائي.');
 patch('txt-quote-footer', 'نموذج من نظام Zajel CRM Smart Lite التجريبي', 'نموذج من نظام Zajel CRM');
 
+// ── 10. Serenity theme: glass + coral look, new dashboard (src/theme/*) ────────────────────
+patch('font', '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">',
+  '<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@200;300;400;500;600&family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">');
+patchRange('dashboard', 'function dashboard(){', '\nfunction clientTable(', dashboardJs + '\n');
+patch('brand', '<div class="zj-brand" title="زاجل CRM">Z</div>',
+  '<div class="zj-brand" title="زاجل CRM"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5c.5 4.9 2.9 8.6 10.5 10.5C14.9 13.9 12.5 17.6 12 22.5 11.5 17.6 9.1 13.9 1.5 12 9.1 10.1 11.5 6.4 12 1.5z"/></svg></div>');
+patch('topbar-back', '<header class="topbar"><div><div class="crumb">',
+  '<header class="topbar"><div class="sv-topstart"><button class="sv-circle sv-back" type="button" title="رجوع" aria-label="رجوع" onclick="svBack()"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div><div class="crumb">');
+patch('topbar-back-close', '</h1></div><div class="topactions">', '</h1></div></div><div class="topactions">');
+patch('main-view-class', '<main class="main">', '<main class="main sv-view-${view}">');
+patch('bell-dot', "<button class=\"icon-btn\" title=\"المتابعات المستحقة\" onclick=\"go('tasks')\">",
+  "<button class=\"icon-btn ${unreadTasks()>0?'sv-dot':''}\" title=\"المتابعات المستحقة\" onclick=\"go('tasks')\">");
+patch('go-prev', "contractPopup=null;view=v;if(v==='knowledge')zkLoad();", "contractPopup=null;if(view!==v)window.svPrev=view;view=v;if(v==='knowledge')zkLoad();");
+{
+  const at = html.lastIndexOf('</body>');
+  if (at < 0) throw new Error('no </body>');
+  html = html.slice(0, at) + `<style id="zajel-serenity">\n${themeCss}\n</style>\n` + html.slice(at);
+}
+
 mkdirSync(resolve(root, 'public'), { recursive: true });
 writeFileSync(resolve(root, 'public/index.html'), html);
 writeFileSync(resolve(root, 'public/_headers'), readFileSync(resolve(root, 'src/static/_headers'), 'utf8'));
-console.log(`built public/index.html (${(html.length / 1024).toFixed(0)} KB)`);
+console.log(`built public/index.html (${(html.length / 1024).toFixed(0)} KB, ${recoloured} colours mapped to the theme)`);
