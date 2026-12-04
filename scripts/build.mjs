@@ -43,6 +43,8 @@ const knStoreJs = lf(readFileSync(resolve(root, 'src/client/kn-store.js'), 'utf8
 const themeCss = lf(readFileSync(resolve(root, 'src/theme/serenity.css'), 'utf8'));
 const heroSvg = lf(readFileSync(resolve(root, 'src/theme/hero.svg'), 'utf8')).trim();
 const dashboardJs = lf(readFileSync(resolve(root, 'src/theme/dashboard.js'), 'utf8')).replace('__HERO_SVG__', () => JSON.stringify(heroSvg));
+const boardJs = lf(readFileSync(resolve(root, 'src/theme/board.js'), 'utf8'));
+const boardCss = lf(readFileSync(resolve(root, 'src/theme/board.css'), 'utf8'));
 
 const count = (s, sub) => s.split(sub).length - 1;
 function patch(name, from, to) {
@@ -225,7 +227,7 @@ patch('txt-quote-footer', 'نموذج من نظام Zajel CRM Smart Lite الت�
 // ── 10. Serenity theme: glass + coral look, new dashboard (src/theme/*) ────────────────────
 patch('font', '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">',
   '<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@200;300;400;500;600&family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">');
-patchRange('dashboard', 'function dashboard(){', '\nfunction clientTable(', dashboardJs + '\n');
+patchRange('dashboard', 'function dashboard(){', '\nfunction clientTable(', dashboardJs + '\n' + boardJs + '\n');
 patch('brand', '<div class="zj-brand" title="زاجل CRM">Z</div>',
   '<div class="zj-brand" title="زاجل CRM"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5c.5 4.9 2.9 8.6 10.5 10.5C14.9 13.9 12.5 17.6 12 22.5 11.5 17.6 9.1 13.9 1.5 12 9.1 10.1 11.5 6.4 12 1.5z"/></svg></div>');
 patch('topbar-back', '<header class="topbar"><div><div class="crumb">',
@@ -235,10 +237,30 @@ patch('main-view-class', '<main class="main">', '<main class="main sv-view-${vie
 patch('bell-dot', "<button class=\"icon-btn\" title=\"المتابعات المستحقة\" onclick=\"go('tasks')\">",
   "<button class=\"icon-btn ${unreadTasks()>0?'sv-dot':''}\" title=\"المتابعات المستحقة\" onclick=\"go('tasks')\">");
 patch('go-prev', "contractPopup=null;view=v;if(v==='knowledge')zkLoad();", "contractPopup=null;if(view!==v)window.svPrev=view;view=v;if(v==='knowledge')zkLoad();");
+
+// ── 11. Six-stage acquisition board + labelled sidebar (src/theme/board.*) ──────────────────
+patch('stages', "const STAGES=['جديد','تم التواصل','مؤهل','تعاقد','مرفوض'];", "const STAGES=['جديد','تم التواصل','مؤهل','تم إرسال العرض','تفاوض','تعاقد','مرفوض'];");
+patch('stage-colors', "const COLORS={'جديد':'blue','تم التواصل':'orange','مؤهل':'green','تعاقد':'green','مرفوض':'red'};",
+  "const COLORS={'جديد':'blue','تم التواصل':'orange','مؤهل':'green','تم إرسال العرض':'orange','تفاوض':'orange','تعاقد':'green','مرفوض':'red'};");
+patch('open-stages', "const OPEN_STAGES=['جديد','تم التواصل','مؤهل'];", "const OPEN_STAGES=['جديد','تم التواصل','مؤهل','تم إرسال العرض','تفاوض'];");
+patch('kn-stage-options', "const zkStageOptions=['جديد','تم التواصل','مؤهل','تعاقد','مرفوض'];", "const zkStageOptions=['جديد','تم التواصل','مؤهل','تم إرسال العرض','تفاوض','تعاقد','مرفوض'];");
+patch('score-stages', "if(['مؤهل','تعاقد'].includes(c.stage))n+=30;", "if(['مؤهل','تم إرسال العرض','تفاوض','تعاقد'].includes(c.stage))n+=30;");
+patch('pipeline-sub', 'المراحل الخمس المعتمدة بالترتيب: جديد ← تم التواصل ← مؤهل، ثم تعاقد أو مرفوض.', 'المراحل المعتمدة بالترتيب: جديد ← تم التواصل ← مؤهل ← تم إرسال العرض ← تفاوض ← تعاقد، أو مرفوض.');
+patch('operations-page', "function operationsPage(){return sectionHeader('تحليل دورة اكتساب التجار','تحليل أسباب الفوز والخسارة واقتراحات مبيعات مرتبطة بملفات فعلية.')+operationsPanel(false)+socialOperationsSummary()}", '');
+patch('settings-navpref', "function settingsPage(){return`${sectionHeader('الإعدادات والنسخ الاحتياطي','تخصيص مصطلحات الواجهة وأدوات البيانات والإعدادات الإدارية.')}",
+  "function settingsPage(){return`${sectionHeader('الإعدادات والنسخ الاحتياطي','تخصيص مصطلحات الواجهة وأدوات البيانات والإعدادات الإدارية.')}${svNavSettingsCard()}");
+patch('shell-navmode', "<div class=\"app zj-shell ${window.zjRailWide?'zj-shell-wide':''}\">", "<div class=\"app zj-shell ${window.zjRailWide?'zj-shell-wide':''} ${svNavMode()==='labeled'?'sv-labeled':''}\">");
+{ // the round rail becomes svRailMarkup(); layout() now asks svSidebar() which one to draw
+  const a = html.indexOf('<aside class="zj-rail"'), b = html.indexOf('</aside>', a);
+  if (a < 0 || b < 0 || count(html, '<aside class="zj-rail"') !== 1) throw new Error('rail markup not found exactly once');
+  const rail = html.slice(a, b + '</aside>'.length);
+  html = html.slice(0, a) + '${svSidebar()}' + html.slice(b + '</aside>'.length);
+  patch('rail-template', 'function svSidebar() {', 'function svRailMarkup(){return `' + rail + '`}\nfunction svSidebar() {');
+}
 {
   const at = html.lastIndexOf('</body>');
   if (at < 0) throw new Error('no </body>');
-  html = html.slice(0, at) + `<style id="zajel-serenity">\n${themeCss}\n</style>\n` + html.slice(at);
+  html = html.slice(0, at) + `<style id="zajel-serenity">\n${themeCss}\n${boardCss}\n</style>\n` + html.slice(at);
 }
 
 mkdirSync(resolve(root, 'public'), { recursive: true });

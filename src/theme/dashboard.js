@@ -12,7 +12,7 @@ window.svStep = (dir) => { const ids = navItems.filter(([id]) => zjuView(id)).ma
 function dashboard() {
   const clients = assigned(), ids = new Set(clients.map((c) => c.id));
   const total = clients.length, by = (s) => clients.filter((c) => c.stage === s).length;
-  const won = by('تعاقد'), qual = by('مؤهل'), fresh = by('جديد');
+  const won = by('تعاقد'), qual = by('مؤهل') + by('تم إرسال العرض') + by('تفاوض'), fresh = by('جديد');
   const rate = total ? Math.round((100 * won) / total) : 0;
   const tasks = DB.tasks.filter((t) => !t.done && (isManager() || t.rep === session.id)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const t0 = today(), overdue = tasks.filter((t) => t.date < t0).length, dueToday = tasks.filter((t) => t.date === t0).length;
@@ -78,7 +78,7 @@ function dashboard() {
       <header><span class="sv-circle sv-sm sv-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg></span><h3>التجار</h3>${svArrow('clients')}</header>
       <div class="sv-num"><strong>${number(total)}</strong>${svDelta(newThis - newLast)}<em>/ عن الشهر الماضي</em></div>
       <div class="sv-gauge">${semi(total ? (100 * (qual + won)) / total : 0)}<div class="sv-gauge-label"><small>مؤهلون ومتعاقدون</small><b>${number(qual + won)}</b></div></div>
-      <div class="sv-legend"><span><i class="l1"></i>جديد ${fresh}</span><span><i class="l2"></i>مؤهل ${qual}</span><span><i class="l3"></i>متعاقد ${won}</span></div>
+      <div class="sv-legend"><span><i class="l1"></i>جديد ${fresh}</span><span><i class="l2"></i>مؤهل وتفاوض ${qual}</span><span><i class="l3"></i>متعاقد ${won}</span></div>
     </article>
     <article class="sv-card" onclick="go('operations')">
       <header><span class="sv-circle sv-sm sv-ic"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg></span><h3>نشاط الفريق</h3>${svArrow('operations')}</header>
