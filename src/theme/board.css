@@ -144,3 +144,11 @@ html body .sv-labeled .zj-rail.sv-side{padding:22px 16px 16px!important;display:
 @media (min-width:1051px){html body .sv-labeled .sv-float{right:-4px}html body .sv-labeled .sv-minus{right:24px}}
 @media (max-width:1180px){html body .app.zj-shell.sv-labeled{grid-template-columns:230px minmax(0,1fr)!important}}
 @media (max-width:880px){html body .app.zj-shell>.zj-rail,html body .sv-labeled .zj-rail.sv-side{display:none!important}}
+/* WhatsApp quick button on board cards */
+.svb-wa{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45) 0 12%,transparent 40%),linear-gradient(150deg,#3ddc7a,#1faa59);
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 12px -4px rgba(31,170,89,.55);transition:transform .15s,box-shadow .2s}
+.svb-wa svg{width:16px;height:16px}
+.svb-wa:hover{transform:translateY(-1px) scale(1.05);box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 16px -6px rgba(31,170,89,.6)}
+.svb-wa:active{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){.svb-wa{transition:none}}
